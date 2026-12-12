@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patient Registration Tracker</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #667085; --line: #e3e6ec;
+    --accent: #2f6fde; --accent-ink: #fff; --danger: #c62f2f;
+    --ok: #1f7a4d; --ok-bg: #e5f4ec; --warn: #8a5a00; --warn-bg: #fdf1d8;
+    --off: #555c69; --off-bg: #eceef2; --info: #2556a8; --info-bg: #e5edfb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --panel: #1c2028; --ink: #e7eaf0; --muted: #98a1b2; --line: #2c323d;
+      --accent: #5b8ff0; --danger: #ef6a6a;
+      --ok: #7fd3a6; --ok-bg: #1d3329; --warn: #f0c46a; --warn-bg: #3a3020;
+      --off: #b4bac6; --off-bg: #2a2f39; --info: #9dbcf5; --info-bg: #1f2b42;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 18px; margin: 0; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.danger { color: var(--danger); }
+  button.link { border: none; background: none; padding: 2px 4px; color: var(--accent); }
+  input, select, textarea { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 8px; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; text-align: left; }
+  .tile.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .tile .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .l { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar input[type=search] { flex: 1 1 260px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--bg); cursor: pointer; user-select: none; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--bg); }
+  .muted { color: var(--muted); }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+  .s-Active { background: var(--ok-bg); color: var(--ok); }
+  .s-Pending { background: var(--warn-bg); color: var(--warn); }
+  .s-Transferred { background: var(--info-bg); color: var(--info); }
+  .s-Discharged, .s-Inactive { background: var(--off-bg); color: var(--off); }
+  .empty { padding: 40px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: 8px; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; background: var(--panel); color: var(--ink); width: min(720px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  .dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .dlg-body { padding: 16px 18px; max-height: 70vh; overflow: auto; }
+  .dlg-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .grid .full { grid-column: 1 / -1; }
+  .reg { display: grid; grid-template-columns: 2fr 1.2fr 1.2fr 2fr auto; gap: 6px; margin-bottom: 6px; }
+  .reg-head { font-size: 12px; color: var(--muted); }
+  h3 { font-size: 13px; margin: 18px 0 8px; }
+  .notice { font-size: 12px; color: var(--muted); margin-top: 24px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .reg { grid-template-columns: 1fr 1fr; } }
+  @media print { header .row, .toolbar, .tiles, td:last-child, th:last-child, .notice { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Patient Registration Tracker</h1>
+  <div class="row">
+    <button class="primary" id="btnAdd">+ Add patient</button>
+    <button id="btnSites">Manage sites</button>
+    <button id="btnCsv">Export CSV</button>
+    <button id="btnBackup">Back up</button>
+    <button id="btnRestore">Restore</button>
+    <input type="file" id="fileRestore" accept="application/json" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Search name, patient ID, phone, notes…" aria-label="Search">
+    <select id="fSite" aria-label="Filter by site"></select>
+    <select id="fStatus" aria-label="Filter by status"></select>
+  </div>
+
+  <div id="list"></div>
+  <p class="notice">Data is stored only in this browser on this device. It is not encrypted and is lost if the browser data is cleared, so use <b>Back up</b> regularly and keep backups somewhere secure.</p>
+</main>
+
+<!-- Patient dialog -->
+<dialog id="dlgPatient">
+  <form method="dialog" id="formPatient">
+    <div class="dlg-head" id="dlgPatientTitle">Patient</div>
+    <div class="dlg-body">
+      <div class="grid">
+        <label>Last name *<input name="last" required></label>
+        <label>First name *<input name="first" required></label>
+        <label>Date of birth<input name="dob" type="date"></label>
+        <label>Patient ID / MRN<input name="pid"></label>
+        <label>Phone<input name="phone" type="tel"></label>
+        <label>Email<input name="email" type="email"></label>
+        <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+      </div>
+      <h3>Registrations</h3>
+      <div class="reg reg-head"><span>Site</span><span>Status</span><span>Registered on</span><span>Notes</span><span></span></div>
+      <div id="regs"></div>
+      <button type="button" id="btnAddReg">+ Add registration</button>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="danger" id="btnDelPatient" style="margin-right:auto">Delete patient</button>
+      <button type="button" value="cancel" id="btnCancelPatient">Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Sites dialog -->
+<dialog id="dlgSites">
+  <form method="dialog">
+    <div class="dlg-head">Registration sites</div>
+    <div class="dlg-body">
+      <p class="muted" style="margin-top:0">Clinics, hospitals, practices or programs where patients can be registered.</p>
+      <div id="siteList"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="newSite" placeholder="New site name" style="flex:1">
+        <button type="button" id="btnAddSite">Add</button>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="primary">Done</button></div>
+  </form>
+</dialog>
+
+<script>
+const STORE_KEY = 'patientRegTracker.v1';
+const STATUSES = ['Active', 'Pending', 'Transferred', 'Discharged', 'Inactive'];
+
+let db = load();
+let editingId = null;
+let sortKey = 'name', sortDir = 1;
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (d && Array.isArray(d.patients) && Array.isArray(d.sites)) return d;
+  } catch (e) {}
+  return { sites: [], patients: [] };
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+const siteName = id => (db.sites.find(s => s.id === id) || {}).name || '(deleted site)';
+const fullName = p => `${p.last}, ${p.first}`;
+function age(dob) {
+  if (!dob) return '';
+  const d = new Date(dob + 'T00:00'), n = new Date();
+  let a = n.getFullYear() - d.getFullYear();
+  if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--;
+  return a >= 0 ? a : '';
+}
+
+/* ---------- Rendering ---------- */
+function render() { renderFilters(); renderTiles(); renderList(); }
+
+function renderFilters() {
+  const fs = $('#fSite'), cur = fs.value;
+  fs.innerHTML = '<option value="">All sites</option><option value="__none">Not registered anywhere</option>' +
+    db.sites.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  fs.value = [...fs.options].some(o => o.value === cur) ? cur : '';
+  const st = $('#fStatus'), curS = st.value;
+  st.innerHTML = '<option value="">Any status</option>' + STATUSES.map(s => `<option>${s}</option>`).join('');
+  st.value = curS;
+}
+
+function renderTiles() {
+  const sel = $('#fSite').value;
+  const tiles = [{ id: '', n: db.patients.length, l: 'All patients' }];
+  for (const s of db.sites) {
+    const n = db.patients.filter(p => p.regs.some(r => r.site === s.id && r.status === 'Active')).length;
+    tiles.push({ id: s.id, n, l: `${s.name} · active` });
+  }
+  const none = db.patients.filter(p => p.regs.length === 0).length;
+  if (none) tiles.push({ id: '__none', n: none, l: 'Not registered' });
+  $('#tiles').innerHTML = tiles.map(t =>
+    `<button class="tile ${t.id === sel ? 'selected' : ''}" data-site="${esc(t.id)}" title="${esc(t.l)}"><div class="n">${t.n}</div><div class="l">${esc(t.l)}</div></button>`).join('');
+}
+
+function filtered() {
+  const q = $('#q').value.trim().toLowerCase();
+  const site = $('#fSite').value, status = $('#fStatus').value;
+  return db.patients.filter(p => {
+    if (site === '__none' && p.regs.length) return false;
+    if (site && site !== '__none' && !p.regs.some(r => r.site === site && (!status || r.status === status))) return false;
+    if (!site && status && !p.regs.some(r => r.status === status)) return false;
+    if (q) {
+      const hay = [p.first, p.last, p.pid, p.phone, p.email, p.notes, ...p.regs.map(r => siteName(r.site) + ' ' + r.notes)].join(' ').toLowerCase();
+      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+}
+
+function sortVal(p) {
+  switch (sortKey) {
+    case 'dob': return p.dob || '';
+    case 'pid': return (p.pid || '').toLowerCase();
+    case 'updated': return p.updated || '';
+    default: return fullName(p).toLowerCase();
+  }
+}
+
+function renderList() {
+  const rows = filtered().sort((a, b) => (sortVal(a) > sortVal(b) ? 1 : sortVal(a) < sortVal(b) ? -1 : 0) * sortDir);
+  if (!db.patients.length) {
+    $('#list').innerHTML = `<div class="empty">No patients yet.<br><br>${db.sites.length ? '' : 'Start by adding the sites patients register to, then add patients.<br><br><button id="emptySites">Manage sites</button> '}<button class="primary" id="emptyAdd">+ Add patient</button></div>`;
+    $('#emptyAdd').onclick = () => openPatient(null);
+    if ($('#emptySites')) $('#emptySites').onclick = openSites;
+    return;
+  }
+  if (!rows.length) { $('#list').innerHTML = '<div class="empty">No patients match these filters.</div>'; return; }
+  const arrow = k => sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '';
+  $('#list').innerHTML = `<table>
+    <thead><tr>
+      <th data-sort="name">Patient${arrow('name')}</th>
+      <th data-sort="dob">DOB (age)${arrow('dob')}</th>
+      <th data-sort="pid">Patient ID${arrow('pid')}</th>
+      <th>Registered at</th>
+      <th data-sort="updated">Updated${arrow('updated')}</th>
+      <th></th>
+    </tr></thead>
+    <tbody>${rows.map(p => `<tr>
+      <td><b>${esc(fullName(p))}</b>${p.phone ? `<div class="muted">${esc(p.phone)}</div>` : ''}</td>
+      <td>${p.dob ? `${esc(p.dob)} <span class="muted">(${age(p.dob)})</span>` : '<span class="muted">—</span>'}</td>
+      <td>${esc(p.pid) || '<span class="muted">—</span>'}</td>
+      <td>${p.regs.length ? p.regs.map(r => `<span class="chip s-${esc(r.status)}" title="${esc(r.status)}${r.date ? ' since ' + esc(r.date) : ''}${r.notes ? ' — ' + esc(r.notes) : ''}">${esc(siteName(r.site))} · ${esc(r.status)}</span>`).join('') : '<span class="muted">Not registered</span>'}</td>
+      <td class="muted">${p.updated ? esc(p.updated.slice(0, 10)) : ''}</td>
+      <td><button class="link" data-edit="${esc(p.id)}">Edit</button></td>
+    </tr>`).join('')}</tbody></table>
+    <p class="muted">${rows.length} of ${db.patients.length} patients shown</p>`;
+}
+
+/* ---------- Patient dialog ---------- */
+function regRow(r = {}) {
+  const div = document.createElement('div');
+  div.className = 'reg';
+  div.innerHTML = `
+    <select name="site" aria-label="Site" required>${db.sites.length ? '' : '<option value="">Add a site first</option>'}${db.sites.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}${r.site && !db.sites.some(s => s.id === r.site) ? `<option value="${esc(r.site)}">(deleted site)</option>` : ''}</select>
+    <select name="status" aria-label="Status">${STATUSES.map(s => `<option>${s}</option>`).join('')}</select>
+    <input name="date" type="date" aria-label="Registered on">
+    <input name="rnotes" placeholder="Physician, program…" aria-label="Registration notes">
+    <button type="button" class="link danger" title="Remove registration" aria-label="Remove registration">✕</button>`;
+  if (r.site) div.querySelector('[name=site]').value = r.site;
+  div.querySelector('[name=status]').value = r.status || 'Active';
+  div.querySelector('[name=date]').value = r.date || new Date().toISOString().slice(0, 10);
+  div.querySelector('[name=rnotes]').value = r.notes || '';
+  div.querySelector('button').onclick = () => div.remove();
+  $('#regs').appendChild(div);
+}
+
+function openPatient(id) {
+  editingId = id;
+  const p = id ? db.patients.find(x => x.id === id) : { regs: [] };
+  const f = $('#formPatient');
+  f.reset();
+  for (const k of ['last', 'first', 'dob', 'pid', 'phone', 'email', 'notes']) f.elements[k].value = p[k] || '';
+  $('#regs').innerHTML = '';
+  p.regs.forEach(regRow);
+  if (!id && db.sites.length) regRow();
+  $('#dlgPatientTitle').textContent = id ? `Edit ${fullName(p)}` : 'Add patient';
+  $('#btnDelPatient').hidden = !id;
+  $('#dlgPatient').showModal();
+  f.elements.last.focus();
+}
+
+$('#formPatient').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value !== 'save') return;
+  const f = e.target, v = k => f.elements[k].value.trim();
+  const regs = [...$('#regs').children].map(d => ({
+    site: d.querySelector('[name=site]').value,
+    status: d.querySelector('[name=status]').value,
+    date: d.querySelector('[name=date]').value,
+    notes: d.querySelector('[name=rnotes]').value.trim(),
+  })).filter(r => r.site);
+  const data = { last: v('last'), first: v('first'), dob: v('dob'), pid: v('pid'), phone: v('phone'), email: v('email'), notes: v('notes'), regs, updated: new Date().toISOString() };
+  if (data.pid) {
+    const dup = db.patients.find(p => p.pid && p.pid.toLowerCase() === data.pid.toLowerCase() && p.id !== editingId);
+    if (dup && !confirm(`Patient ID ${data.pid} is already used by ${fullName(dup)}. Save anyway?`)) { e.preventDefault(); return; }
+  }
+  if (editingId) Object.assign(db.patients.find(p => p.id === editingId), data);
+  else db.patients.push({ id: uid(), created: data.updated, ...data });
+  save(); render();
+});
+$('#btnAddReg').onclick = () => regRow();
+$('#btnCancelPatient').onclick = () => $('#dlgPatient').close();
+$('#btnDelPatient').onclick = () => {
+  const p = db.patients.find(x => x.id === editingId);
+  if (!confirm(`Delete ${fullName(p)} and all their registrations? This cannot be undone.`)) return;
+  db.patients = db.patients.filter(x => x.id !== editingId);
+  save(); $('#dlgPatient').close(); render();
+};
+
+/* ---------- Sites dialog ---------- */
+function renderSites() {
+  $('#siteList').innerHTML = db.sites.length ? db.sites.map(s => {
+    const n = db.patients.filter(p => p.regs.some(r => r.site === s.id)).length;
+    return `<div class="row" style="margin-bottom:6px">
+      <input value="${esc(s.name)}" data-rename="${esc(s.id)}" style="flex:1" aria-label="Site name">
+      <span class="muted" style="min-width:90px">${n} patient${n === 1 ? '' : 's'}</span>
+      <button type="button" class="link danger" data-delsite="${esc(s.id)}">Delete</button></div>`;
+  }).join('') : '<p class="muted">No sites yet.</p>';
+}
+function openSites() { renderSites(); $('#dlgSites').showModal(); $('#newSite').focus(); }
+function addSite() {
+  const name = $('#newSite').value.trim();
+  if (!name) return;
+  if (db.sites.some(s => s.name.toLowerCase() === name.toLowerCase())) { alert('That site already exists.'); return; }
+  db.sites.push({ id: uid(), name }); $('#newSite').value = '';
+  save(); renderSites(); render();
+}
+$('#btnAddSite').onclick = addSite;
+$('#newSite').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSite(); } });
+$('#siteList').addEventListener('change', e => {
+  const id = e.target.dataset.rename; if (!id) return;
+  const name = e.target.value.trim();
+  if (name) { db.sites.find(s => s.id === id).name = name; save(); render(); } else renderSites();
+});
+$('#siteList').addEventListener('click', e => {
+  const id = e.target.dataset.delsite; if (!id) return;
+  const n = db.patients.filter(p => p.regs.some(r => r.site === id)).length;
+  if (!confirm(n ? `${n} patient(s) are registered at ${siteName(id)}. Deleting the site removes those registrations. Continue?` : `Delete ${siteName(id)}?`)) return;
+  db.sites = db.sites.filter(s => s.id !== id);
+  db.patients.forEach(p => p.regs = p.regs.filter(r => r.site !== id));
+  save(); renderSites(); render();
+});
+
+/* ---------- Export / backup ---------- */
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 10);
+$('#btnCsv').onclick = () => {
+  const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const lines = [['Last', 'First', 'DOB', 'Patient ID', 'Phone', 'Email', 'Site', 'Status', 'Registered on', 'Registration notes', 'Patient notes'].map(q).join(',')];
+  for (const p of filtered()) {
+    const base = [p.last, p.first, p.dob, p.pid, p.phone, p.email];
+    if (!p.regs.length) lines.push([...base, '', '', '', '', p.notes].map(q).join(','));
+    for (const r of p.regs) lines.push([...base, siteName(r.site), r.status, r.date, r.notes, p.notes].map(q).join(','));
+  }
+  download(`patients-${stamp()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv');
+};
+$('#btnBackup').onclick = () => download(`patient-tracker-backup-${stamp()}.json`, JSON.stringify(db, null, 2), 'application/json');
+$('#btnRestore').onclick = () => $('#fileRestore').click();
+$('#fileRestore').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!Array.isArray(d.patients) || !Array.isArray(d.sites)) throw new Error('Not a tracker backup');
+    if (!confirm(`Replace current data (${db.patients.length} patients) with backup (${d.patients.length} patients)?`)) return;
+    db = d; save(); render();
+  } catch (err) { alert('Could not restore: ' + err.message); }
+};
+
+/* ---------- Wiring ---------- */
+$('#btnAdd').onclick = () => openPatient(null);
+$('#btnSites').onclick = openSites;
+$('#q').oninput = renderList;
+$('#fSite').onchange = () => { renderTiles(); renderList(); };
+$('#fStatus').onchange = renderList;
+$('#tiles').addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  $('#fSite').value = t.dataset.site; renderTiles(); renderList();
+});
+$('#list').addEventListener('click', e => {
+  if (e.target.dataset.edit) openPatient(e.target.dataset.edit);
+  const th = e.target.closest('th[data-sort]');
+  if (th) { sortDir = sortKey === th.dataset.sort ? -sortDir : 1; sortKey = th.dataset.sort; renderList(); }
+});
+window.addEventListener('storage', e => { if (e.key === STORE_KEY) { db = load(); render(); } });
+render();
+</script>
+</body>
+</html>
